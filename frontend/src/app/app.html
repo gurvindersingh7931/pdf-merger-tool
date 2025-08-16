@@ -1,0 +1,194 @@
+<div class="app-container">
+  <header class="header">
+    <h1>PDF Merger Tool</h1>
+    <p>Merge PDFs with page selection</p>
+  </header>
+
+  <main class="main-content">
+    <!-- Upload Section -->
+    <section class="upload-section" [class.has-files]="uploadedFiles().length > 0">
+      <div class="upload-zone" 
+           (dragover)="onDragOver($event)"
+           (dragleave)="onDragLeave($event)"
+           (drop)="onDrop($event)"
+           [class.drag-over]="dragOver()">
+        
+        <div class="upload-content">
+          <div class="upload-icon">
+            <svg viewBox="0 0 24 24" width="48" height="48">
+              <path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z" fill="currentColor"/>
+            </svg>
+          </div>
+          <h3>Drop PDF files here</h3>
+          <p>or click to browse</p>
+          <input type="file" 
+                 #fileInput
+                 multiple 
+                 accept=".pdf"
+                 (change)="onFileSelect($event)"
+                 style="display: none;">
+          <button class="browse-btn" (click)="fileInput.click()">
+            Choose Files
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="progress-bar" *ngIf="uploading()" [@fadeInOut]>
+        <div class="progress-fill" [style.width.%]="uploadProgress()"></div>
+      </div>
+    </section>
+
+    <!-- Files List Section -->
+    <section class="files-section" *ngIf="uploadedFiles().length > 0" [@slideInUp]>
+      <h2>Uploaded Files</h2>
+      <div class="files-grid">
+        <div class="file-card" 
+             *ngFor="let file of uploadedFiles(); trackBy: trackByFileId" 
+             [@cardAnimation]>
+          <div class="file-header">
+            <h4>{{ file.originalName }}</h4>
+            <span class="page-count">{{ file.pageCount }} pages</span>
+            <button class="remove-btn" (click)="removeFile(file.id)">×</button>
+          </div>
+          
+          <!-- Page Thumbnails -->
+          <div class="thumbnails-container" *ngIf="file.thumbnails">
+            <div class="thumbnails-grid">
+              <div class="thumbnail-item" 
+                   *ngFor="let thumb of file.thumbnails; trackBy: trackByPageNumber"
+                   [class.selected]="isPageSelected(file.id, thumb.pageNumber)">
+                
+                <div class="thumbnail-wrapper" (click)="togglePageSelection(file.id, thumb.pageNumber)">
+                  <img [src]="getImageUrl(file.id, thumb.pageNumber)" 
+                       [alt]="'Page ' + thumb.pageNumber"
+                       (error)="onThumbnailError($event)">
+                  
+                  
+                  <!-- Selection Checkbox -->
+                  <div class="selection-checkbox">
+                    <input type="checkbox" 
+                           [checked]="isPageSelected(file.id, thumb.pageNumber)"
+                           (change)="togglePageSelection(file.id, thumb.pageNumber)"
+                           (click)="$event.stopPropagation()">
+                  </div>
+                  
+                  <!-- Page Number -->
+                  <div class="page-number">{{ thumb.pageNumber }}</div>
+                </div>
+                
+              </div>
+            </div>
+          </div>
+          
+          <!-- Loading State -->
+          <div class="loading-thumbnails" *ngIf="!file.thumbnails">
+            <div class="loading-spinner"></div>
+            <p>Generating thumbnails...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- Merge Section -->
+    <section class="merge-section" *ngIf="hasSelectedPages()" [@slideInUp]>
+      <div class="merge-actions">
+        <h2>Ready to Merge</h2>
+        <p>{{ getSelectedPagesCount() }} pages selected</p>
+        
+        <div class="merge-buttons">
+          <button class="preview-btn" (click)="togglePreview()" [disabled]="merging()">
+            {{ showPreview() ? 'Hide Preview' : 'Preview Order' }}
+          </button>
+          <button class="merge-btn" 
+                  (click)="mergePDFs()" 
+                  [disabled]="merging()"
+                  [class.loading]="merging()">
+            <span *ngIf="!merging()">Merge PDFs</span>
+            <span *ngIf="merging()">
+              <div class="btn-spinner"></div>
+              Merging...
+            </span>
+          </button>
+        </div>
+      </div>
+      
+      <!-- Merge Progress -->
+      <div class="merge-progress" *ngIf="merging()" [@fadeInOut]>
+        <div class="progress-bar">
+          <div class="progress-fill" [style.width.%]="mergeProgress()"></div>
+        </div>
+        <p>{{ mergeStatus() }}</p>
+      </div>
+    </section>
+
+    <!-- Preview Section -->
+    <section class="preview-section" *ngIf="showPreview() && hasSelectedPages()" [@slideInUp]>
+      <div class="preview-container">
+        <h2>Preview Merge Order</h2>
+        <p>{{ getSelectedPagesCount() }} pages will be merged in this order:</p>
+        
+        <div class="preview-grid">
+          <div class="preview-item" 
+               *ngFor="let page of getSelectedPagesInOrder(); let i = index; trackBy: trackByPagePreview">
+            <div class="preview-order">{{ i + 1 }}</div>
+            <div class="preview-thumbnail">
+              <img [src]="getImageUrl(page.fileId, page.pageNumber)" 
+                   [alt]="'Page ' + page.pageNumber + ' from ' + getFileName(page.fileId)"
+                   (error)="onThumbnailError($event)">
+              
+            </div>
+            <div class="preview-info">
+              <div class="preview-filename">{{ getFileName(page.fileId) }}</div>
+              <div class="preview-page">Page {{ page.pageNumber }}</div>
+            </div>
+            <button class="remove-preview-btn" 
+                    (click)="togglePageSelection(page.fileId, page.pageNumber)"
+                    title="Remove from merge">
+              ×
+            </button>
+          </div>
+        </div>
+        
+        <div class="preview-actions">
+          <button class="reorder-btn" (click)="openReorderDialog()">
+            Reorder Pages
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section class="download-section" *ngIf="downloadUrl()" [@slideInUp]>
+      <div class="download-card">
+        <div class="success-icon">
+          <svg viewBox="0 0 24 24" width="32" height="32">
+            <path d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M11,16.5L18,9.5L16.59,8.09L11,13.67L7.91,10.59L6.5,12L11,16.5Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <h3>PDF Merged Successfully!</h3>
+        <a [href]="downloadUrl()" 
+           download="merged.pdf"
+           class="download-btn"
+           target="_blank">
+          Download Merged PDF
+        </a>
+        <button class="new-merge-btn" (click)="startNewMerge()">
+          Start New Merge
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container">
+    <div class="toast" 
+         *ngFor="let toast of toasts(); trackBy: trackByToastId"
+         [@toastAnimation]
+         [class]="'toast-' + toast.type">
+      {{ toast.message }}
+      <button (click)="removeToast(toast.id)">×</button>
+    </div>
+  </div>
+</div>

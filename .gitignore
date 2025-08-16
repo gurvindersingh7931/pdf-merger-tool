@@ -1,0 +1,12 @@
+# Node dependencies
+backend/node_modules/
+backend/outputs/
+backend/uploads/
+backend/package-lock.json
+
+
+frontend/node_modules/
+frontend/dist/
+frontend/package-lock.json
+frontend/.angular/
+
