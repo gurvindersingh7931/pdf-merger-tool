@@ -2,6 +2,8 @@
 
 A beautiful and modern PDF merger tool built with Angular and Node.js. Features include page selection, drag-and-drop upload, and an animated UI.
 
+Demo - https://www.youtube.com/watch?v=bCXp8dyBxkQ
+
 ## Features
 
 - 📄 **PDF Upload**: Drag and drop or browse to upload multiple PDF files
